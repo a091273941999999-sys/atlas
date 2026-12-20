@@ -34,10 +34,15 @@ const { markers, height = '420px', zoom = 14, focus } = Astro.props;
     const markers = JSON.parse(el.dataset.markers || '[]');
     const map = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5 });
 
-    // 有網路時顯示 OpenStreetMap 街道圖；沒有時仍有下面的縣市輪廓
+    // 有網路時顯示 OpenStreetMap 街道圖；載入成功就把鄉鎮底色變透明，只留界線
+    let tilesOk = false;
+    let towns: L.GeoJSON | null = null;
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).once('tileload', () => {
+      tilesOk = true;
+      towns?.setStyle({ fillOpacity: 0, opacity: 0.6 });
     }).addTo(map);
 
     geoCache ??= fetch(el.dataset.geo!).then((r) => r.json()).catch(() => null);
@@ -45,11 +50,11 @@ const { markers, height = '420px', zoom = 14, focus } = Astro.props;
       if (!geo) return;
       const land = getComputedStyle(document.documentElement).getPropertyValue('--land').trim();
       const line = getComputedStyle(document.documentElement).getPropertyValue('--line').trim();
-      L.geoJSON(geo, {
+      towns = L.geoJSON(geo, {
         interactive: false,
-        style: { color: line, weight: 0.8, fillColor: land, fillOpacity: 1 },
+        style: { color: line, weight: 0.8, fillColor: land, fillOpacity: tilesOk ? 0 : 1, opacity: tilesOk ? 0.6 : 1 },
         onEachFeature: (f, layer) => layer.bindTooltip(f.properties.n, { permanent: true, direction: 'center', className: 'dlabel' }),
-      }).addTo(map).bringToBack();
+      }).addTo(map);
     });
     // 放大到 11 級以上才顯示鄉鎮名稱
     const zc = () => el.classList.toggle('z11', map.getZoom() >= 11);
