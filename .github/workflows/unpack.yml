@@ -1,0 +1,24 @@
+# 一次性：把 bootstrap.b64（打包好的網站原始碼）解開放進 repository，然後刪掉它。
+name: Unpack
+on:
+  push:
+    paths: ['bootstrap.b64']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test -f bootstrap.b64 || exit 0
+          base64 -d bootstrap.b64 | tar xz
+          git rm -q bootstrap.b64
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add site source"
+          git push
