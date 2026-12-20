@@ -1,0 +1,72 @@
+---
+import Base from '../layouts/Base.astro';
+import Map from '../components/Map.astro';
+import PlaceCard from '../components/PlaceCard.astro';
+import { allPlaces, markerData } from '../lib/places';
+import { STATUS } from '../lib/meta';
+
+const places = await allPlaces();
+const counts = Object.entries(STATUS)
+  .map(([k, v]) => ({ k, ...v, n: places.filter((p) => p.data.status === k).length }))
+  .filter((s) => s.n > 0);
+const max = Math.max(...counts.map((s) => s.n));
+const regions = new Set(places.map((p) => p.data.region)).size;
+---
+<Base title="拍攝地點圖鑑">
+  <style>
+    .hero{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;padding:32px 0 40px}
+    .hero h1{font-size:clamp(32px,5vw,52px);font-weight:900;line-height:1.05}
+    .lede{color:var(--mute);margin:12px 0 22px;max-width:34em}
+    .big{font-size:56px;font-weight:900;line-height:1}
+    .big small{font-size:16px;font-weight:500;color:var(--mute);margin-left:6px}
+    .stats{display:flex;gap:28px;margin-bottom:26px}
+    .bars{display:grid;gap:10px}
+    .bar{display:grid;grid-template-columns:5em minmax(0,1fr) 2em;align-items:center;gap:10px;font-size:14px}
+    .bar i{display:block;height:10px;border-radius:2px}
+    .bar b{text-align:right}
+    @media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.side{order:-1}}
+    .filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+    .filters button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--rule);background:transparent;color:var(--ink);cursor:pointer}
+    .filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:20px}
+    h2{font-size:26px;font-weight:900;margin:0 0 16px}
+  </style>
+  <section class="wrap hero">
+    <Map markers={markerData(places)} height="min(62vh,560px)" />
+    <div class="side">
+      <h1>廢墟、老旅館<br />與取景地</h1>
+      <p class="lede">自己踩點、自己拍的地點紀錄。每一頁寫下位置、現況、能不能進去，以及去之前該知道的事。</p>
+      <div class="stats">
+        <div class="big">{places.length}<small>個地點</small></div>
+        <div class="big">{regions}<small>個縣市</small></div>
+      </div>
+      <div class="bars">
+        {counts.map((s) => (
+          <div class="bar"><span>{s.label}</span><i style={`width:${(s.n / max) * 100}%;background:${s.color}`}></i><b>{s.n}</b></div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>全部地點</h2>
+    <div class="filters" id="filters">
+      <button type="button" data-f="" aria-pressed="true">全部</button>
+      {counts.map((s) => <button type="button" data-f={s.k} aria-pressed="false">{s.label}</button>)}
+    </div>
+    <div class="grid" id="grid">
+      {places.map((p) => <PlaceCard place={p} />)}
+    </div>
+  </section>
+
+  <script>
+    {
+      const btns = document.querySelectorAll<HTMLButtonElement>('#filters button');
+      const cards = document.querySelectorAll<HTMLElement>('#grid .card');
+      for (const b of btns) b.addEventListener('click', () => {
+        for (const x of btns) x.setAttribute('aria-pressed', String(x === b));
+        for (const c of cards) c.hidden = !!b.dataset.f && c.dataset.status !== b.dataset.f;
+      });
+    }
+  </script>
+</Base>

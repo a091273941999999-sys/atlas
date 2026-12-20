@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import Map from '../../components/Map.astro';
+import PlaceCard from '../../components/PlaceCard.astro';
+import { allPlaces, markerData, u } from '../../lib/places';
+
+export async function getStaticPaths() {
+  const places = await allPlaces();
+  return [...new Set(places.flatMap((p) => p.data.themes))].map((theme) => ({
+    params: { theme },
+    props: { theme, places: places.filter((p) => p.data.themes.includes(theme)) },
+  }));
+}
+const { theme, places } = Astro.props;
+---
+<Base title={theme}>
+  <style>
+    .crumb{font-size:14px;color:var(--mute);padding-top:28px}.crumb a{color:var(--mute)}
+    h1{font-size:clamp(32px,5vw,48px);font-weight:900;margin:8px 0 22px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:20px;margin-top:28px}
+  </style>
+  <div class="wrap">
+    <p class="crumb"><a href={u('/themes/')}>主題</a> › {theme}</p>
+    <h1>{theme}</h1>
+    <Map markers={markerData(places)} height="340px" zoom={13} />
+    <div class="grid">{places.map((p) => <PlaceCard place={p} />)}</div>
+  </div>
+</Base>

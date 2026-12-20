@@ -1,0 +1,154 @@
+---
+import Base from '../../layouts/Base.astro';
+import Map from '../../components/Map.astro';
+import { render } from 'astro:content';
+import { allPlaces, markerData, placeUrl, regionUrl, themeUrl, statusOf, distanceKm, fmtKm, fmtDate, gmaps, u } from '../../lib/places';
+import { ACCESS } from '../../lib/meta';
+
+export async function getStaticPaths() {
+  const places = await allPlaces();
+  return places.map((p) => ({ params: { slug: p.id }, props: { place: p, all: places } }));
+}
+
+const { place: p, all } = Astro.props;
+const d = p.data;
+const st = statusOf(p);
+const { Content } = await render(p);
+const nearby = all
+  .filter((x) => x.id !== p.id)
+  .map((x) => ({ x, km: distanceKm(d.coords, x.data.coords) }))
+  .sort((a, b) => a.km - b.km)
+  .slice(0, 6);
+const coordText = `${d.coords[0]}, ${d.coords[1]}`;
+const rows: [string, string | undefined][] = [
+  ['其他名稱', d.aka.join('、') || undefined],
+  ['地址', d.address],
+  ['興建', d.built],
+  ['停業／停用', d.closed],
+  ['能否進入', ACCESS[d.access]],
+];
+---
+<Base title={d.title} description={d.summary}>
+  <style>
+    .crumb{font-size:14px;color:var(--mute);padding-top:28px}
+    .crumb a{color:var(--mute)}
+    .head{display:flex;flex-wrap:wrap;align-items:end;gap:10px 18px;margin:10px 0 24px}
+    h1{font-size:clamp(32px,5vw,52px);font-weight:900;line-height:1.05}
+    .chip{font-size:15px;padding:4px 14px}
+    .top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px}
+    @media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+    .warn{border-left:4px solid #b5432f;background:color-mix(in srgb,#b5432f 12%,var(--bg));padding:12px 16px;border-radius:2px;font-size:15px;margin-bottom:20px}
+    .lead{font-size:18px;font-weight:500;margin:0 0 14px}
+    .body :global(p){margin:0 0 14px;max-width:38em}
+    .body :global(h2){font-size:22px;margin:28px 0 10px}
+    .body :global(ul){padding-left:1.2em;max-width:38em}
+    dl{margin:0;background:var(--panel);border-radius:6px;padding:6px 18px}
+    dl div{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:12px;padding:11px 0;border-bottom:1px solid var(--rule)}
+    dl div:last-child{border:0}
+    dt{color:var(--mute);font-size:14px;padding-top:2px}
+    dd{margin:0}
+    .coord{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .coord code{font-size:15px}
+    .btn{font:inherit;font-size:14px;min-height:36px;padding:0 12px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+    .btn:hover{border-color:var(--accent);color:var(--accent)}
+    .approx{font-size:13px;color:#b5432f;width:100%}
+    section.blk{margin-top:44px}
+    h2.s{font-size:24px;font-weight:900;margin-bottom:14px}
+    .gallery{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+    .gallery figure{flex:0 0 min(86%,560px);margin:0;scroll-snap-align:start}
+    .gallery img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;display:block}
+    .gallery figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+    .empty{border:2px dashed var(--rule);border-radius:6px;padding:28px;color:var(--mute);text-align:center}
+    .near{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+    .near a{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;background:var(--panel);border-radius:6px;color:var(--ink);text-decoration:none}
+    .near a:hover strong{color:var(--accent)}
+    .near small{color:var(--mute);display:block}
+    .near em{font-style:normal;font-size:14px;color:var(--mute);white-space:nowrap}
+    .tags{display:flex;flex-wrap:wrap;gap:8px}
+    .links{padding-left:1.2em;margin:0}
+  </style>
+
+  <div class="wrap">
+    <p class="crumb"><a href={u('/regions/')}>台灣</a> › <a href={regionUrl(d.region)}>{d.region}</a> › {d.district}</p>
+    <div class="head">
+      <h1>{d.title}</h1>
+      <span class="chip" style={`background:${st.color}`}>{st.label}</span>
+    </div>
+
+    {d.hazard && <p class="warn">這裡長期無人管理，結構可能不安全。現場有圍籬、告示或管理人員時，請只在外面拍。</p>}
+
+    <div class="top">
+      <div>
+        <p class="lead">{d.summary}</p>
+        <div class="body"><Content /></div>
+      </div>
+      <div>
+        <Map markers={markerData(all)} focus={placeUrl(p)} height="320px" zoom={d.coordsApprox ? 12 : 13} />
+        <dl style="margin-top:16px">
+          <div>
+            <dt>座標</dt>
+            <dd class="coord">
+              <code>{coordText}</code>
+              <button class="btn" type="button" data-copy={coordText}>複製</button>
+              <a class="btn" href={gmaps(d.coords)} target="_blank" rel="noopener">Google 地圖</a>
+              {d.coordsApprox && <span class="approx">這是大約位置，還沒實地確認</span>}
+            </dd>
+          </div>
+          {rows.filter(([, v]) => v).map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+          <div><dt>記錄日期</dt><dd>{fmtDate(d.recorded)}</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <section class="blk">
+      <h2 class="s">照片</h2>
+      {d.photos.length ? (
+        <div class="gallery">
+          {d.photos.map((ph) => (
+            <figure><img src={u(ph.src)} alt={ph.caption ?? d.title} loading="lazy" />{ph.caption && <figcaption>{ph.caption}</figcaption>}</figure>
+          ))}
+        </div>
+      ) : (
+        <p class="empty">還沒有照片。</p>
+      )}
+    </section>
+
+    {d.themes.length > 0 && (
+      <section class="blk">
+        <h2 class="s">主題</h2>
+        <div class="tags">{d.themes.map((t) => <a class="tag" href={themeUrl(t)}>{t}</a>)}</div>
+      </section>
+    )}
+
+    {nearby.length > 0 && (
+      <section class="blk">
+        <h2 class="s">附近地點</h2>
+        <ul class="near">
+          {nearby.map(({ x, km }) => (
+            <li><a href={placeUrl(x)}>
+              <span><strong>{x.data.title}</strong><small>{statusOf(x).label} · {x.data.district}</small></span>
+              <em>{fmtKm(km)}</em>
+            </a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {d.links.length > 0 && (
+      <section class="blk">
+        <h2 class="s">參考資料</h2>
+        <ul class="links">{d.links.map((l) => <li><a href={l.url} target="_blank" rel="noopener">{l.title}</a></li>)}</ul>
+      </section>
+    )}
+  </div>
+
+  <script>
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+      b.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = '已複製'; }
+        catch { b.textContent = '請手動複製'; }
+        setTimeout(() => (b.textContent = '複製'), 1800);
+      });
+    }
+  </script>
+</Base>

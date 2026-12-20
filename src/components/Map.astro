@@ -1,0 +1,81 @@
+---
+import { u } from '../lib/places';
+interface Props {
+  markers: { t: string; c: [number, number]; a: boolean; s: string; k: string; d: string; h: string }[];
+  height?: string;
+  zoom?: number; // 只有一個點時用的縮放
+  focus?: string; // 目前這頁的地點（標記放大）
+}
+const { markers, height = '420px', zoom = 14, focus } = Astro.props;
+---
+<div class="map" style={`height:${height}`} data-markers={JSON.stringify(markers)} data-geo={u('/taiwan.json')} data-zoom={zoom} data-focus={focus ?? ''}></div>
+
+<style>
+  .map { width: 100%; background: var(--sea); border-radius: 4px; z-index: 0; }
+  :global(.pin) { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 1px 4px #0006; }
+  :global(.pin.approx) { border-style: dashed; }
+  :global(.pin.focus) { width: 24px; height: 24px; outline: 3px solid var(--accent); outline-offset: 2px; }
+  :global(.leaflet-popup-content) { font: 14px/1.5 var(--sans); margin: 10px 14px; }
+  :global(.leaflet-popup-content a.t) { font-weight: 700; font-size: 15px; color: inherit; }
+  :global(.leaflet-container) { font-family: var(--sans); }
+  :global(.leaflet-tooltip.dlabel) { display: none; background: none; border: 0; box-shadow: none; padding: 0; color: var(--mute); font-size: 12px; font-weight: 500; }
+  :global(.leaflet-tooltip.dlabel::before) { display: none; }
+  :global(.z11 .leaflet-tooltip.dlabel) { display: block; }
+</style>
+
+<script>
+  import L from 'leaflet';
+  import 'leaflet/dist/leaflet.css';
+
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  let geoCache: Promise<any> | null = null;
+
+  for (const el of document.querySelectorAll<HTMLElement>('.map')) {
+    const markers = JSON.parse(el.dataset.markers || '[]');
+    const map = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5 });
+
+    // 有網路時顯示 OpenStreetMap 街道圖；沒有時仍有下面的縣市輪廓
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+
+    geoCache ??= fetch(el.dataset.geo!).then((r) => r.json()).catch(() => null);
+    geoCache.then((geo) => {
+      if (!geo) return;
+      const land = getComputedStyle(document.documentElement).getPropertyValue('--land').trim();
+      const line = getComputedStyle(document.documentElement).getPropertyValue('--line').trim();
+      L.geoJSON(geo, {
+        interactive: false,
+        style: { color: line, weight: 0.8, fillColor: land, fillOpacity: 1 },
+        onEachFeature: (f, layer) => layer.bindTooltip(f.properties.n, { permanent: true, direction: 'center', className: 'dlabel' }),
+      }).addTo(map).bringToBack();
+    });
+    // 放大到 11 級以上才顯示鄉鎮名稱
+    const zc = () => el.classList.toggle('z11', map.getZoom() >= 11);
+    map.on('zoomend', zc);
+    map.whenReady(zc);
+
+    const pts: L.LatLngExpression[] = [];
+    for (const m of markers) {
+      const isFocus = m.h === el.dataset.focus;
+      const size = isFocus ? 24 : 16;
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="pin${m.a ? ' approx' : ''}${isFocus ? ' focus' : ''}" style="background:${m.k}"></div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+      });
+      L.marker(m.c, { icon, title: m.t, zIndexOffset: isFocus ? 1000 : 0 })
+        .addTo(map)
+        .bindPopup(`<a class="t" href="${esc(m.h)}">${esc(m.t)}</a><br>${esc(m.s)} · ${esc(m.d)}${m.a ? '<br><small>座標為大約位置</small>' : ''}`);
+      pts.push(m.c);
+    }
+
+    const f = markers.find((m: any) => m.h === el.dataset.focus);
+    if (f) map.setView(f.c, Number(el.dataset.zoom));
+    else if (pts.length === 1) map.setView(pts[0], Number(el.dataset.zoom));
+    else if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 13 });
+    else map.setView([23.6, 120.9], 7);
+  }
+</script>

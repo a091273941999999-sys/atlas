@@ -1,0 +1,56 @@
+---
+import Base from '../layouts/Base.astro';
+import { STATUS, ACCESS } from '../lib/meta';
+const DESC: Record<string, string> = { 廢墟: '無人管理、建物荒廢', 閒置: '建物完整但沒有使用，通常有人看管', 歇業: '最近停業，可能還會轉手或重開', 改建: '原本用途已改變', 已拆除: '建物已不存在，留作紀錄', 營業中: '仍在營業', 公共開放: '公有或開放參觀', 待確認: '還沒去確認現況' };
+const template = `---
+title: 地點名稱
+aka: [其他名稱]
+status: abandoned        # ${Object.keys(STATUS).join(' / ')}
+region: 臺南市
+district: 麻豆區
+coords: [23.1800, 120.2480]   # 緯度, 經度（Google 地圖按右鍵可複製）
+coordsApprox: false      # 只知道大概位置就寫 true
+address:
+built:
+closed:
+access: exterior         # ${Object.keys(ACCESS).join(' / ')}
+themes: [歇業旅館, 汽車旅館]
+summary: 一兩句話的簡介，會出現在卡片上。
+recorded: 2026-12-20
+hazard: true             # 有安全疑慮就寫 true，頁面會出現提醒
+cover: /photos/地點代號/01.jpg
+photos:
+  - src: /photos/地點代號/01.jpg
+    caption: 正面入口
+links:
+  - title: 參考資料標題
+    url: https://...
+---
+
+這裡寫正文，可以分段，也可以用「## 小標題」。`;
+---
+<Base title="關於">
+  <style>
+    .wrap>*{max-width:46em}
+    h1{font-size:clamp(32px,5vw,48px);font-weight:900;padding:32px 0 16px}
+    h2{font-size:24px;font-weight:900;margin:36px 0 10px}
+    pre{background:var(--panel);padding:16px 18px;border-radius:6px;font-size:14px;line-height:1.6;overflow-x:auto}
+    table{border-collapse:collapse;width:100%}
+    td{border-bottom:1px solid var(--rule);padding:8px 10px 8px 0}
+    td:first-child{white-space:nowrap}
+  </style>
+  <div class="wrap">
+    <h1>關於這個網站</h1>
+    <p>這是我自己踩點、自己拍的地點紀錄：廢墟、歇業的旅館、老建築和適合拍人像的取景地。每個地點都寫下位置、現況、能不能進去，方便之後回去拍，也給想去的人參考。</p>
+    <p>很多地點是私人土地。有圍籬、告示、保全或感應器的地方，我只在外面拍，也建議你這樣做。</p>
+
+    <h2>狀態說明</h2>
+    <table>
+      {Object.values(STATUS).map((s) => <tr><td><span class="chip" style={`background:${s.color}`}>{s.label}</span></td><td>{DESC[s.label]}</td></tr>)}
+    </table>
+
+    <h2>怎麼新增地點</h2>
+    <p>在 <code>src/content/places/</code> 裡新增一個 <code>.md</code> 檔，檔名就是網址（例如 <code>madou-palm-spring-motel.md</code>）。照片放在 <code>public/photos/檔名/</code>。範本：</p>
+    <pre><code>{template}</code></pre>
+  </div>
+</Base>

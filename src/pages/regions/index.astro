@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import { allPlaces, regionUrl } from '../../lib/places';
+const places = await allPlaces();
+const regions = [...new Set(places.map((p) => p.data.region))].map((r) => {
+  const ps = places.filter((p) => p.data.region === r);
+  return { r, n: ps.length, districts: [...new Set(ps.map((p) => p.data.district))] };
+}).sort((a, b) => b.n - a.n);
+---
+<Base title="地區">
+  <style>
+    h1{font-size:clamp(32px,5vw,48px);font-weight:900;padding:32px 0 24px}
+    ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+    a{display:block;background:var(--panel);border-radius:6px;padding:18px 20px;color:var(--ink);text-decoration:none}
+    a:hover strong{color:var(--accent)}
+    strong{font-size:24px;font-weight:900}
+    span{color:var(--mute);margin-left:8px}
+    p{margin:6px 0 0;color:var(--mute);font-size:14px}
+  </style>
+  <div class="wrap">
+    <h1>依地區瀏覽</h1>
+    <ul>
+      {regions.map((g) => (
+        <li><a href={regionUrl(g.r)}><strong>{g.r}</strong><span>{g.n} 個地點</span><p>{g.districts.join('、')}</p></a></li>
+      ))}
+    </ul>
+  </div>
+</Base>
